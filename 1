@@ -1,0 +1,87 @@
+import openai
+import json
+from datetime import datetime
+
+# =========================
+# 配置
+# =========================
+openai.api_key = "YOUR_OPENAI_API_KEY"
+
+KNOWLEDGE_BASE_FILE = "knowledge_base.json"
+
+# =========================
+# 知识库操作函数
+# =========================
+def load_knowledge_base():
+    try:
+        with open(KNOWLEDGE_BASE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+def save_knowledge_base(kb):
+    with open(KNOWLEDGE_BASE_FILE, "w", encoding="utf-8") as f:
+        json.dump(kb, f, ensure_ascii=False, indent=2)
+
+# =========================
+# 问题匹配与自动回复
+# =========================
+def ask_gpt(question, context=""):
+    prompt = f"{context}\n客户问题: {question}\n请生成准确、简洁的回复:"
+    response = openai.ChatCompletion.create(
+        model="gpt-4",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.2  # 保持稳定、准确
+    )
+    return response.choices[0].message["content"].strip()
+
+def find_in_knowledge_base(question, kb):
+    # 简单关键字匹配，可扩展为向量搜索
+    for q, answer in kb.items():
+        if q.lower() in question.lower():
+            return answer
+    return None
+
+# =========================
+# 自动客服主流程
+# =========================
+def handle_customer_question(question):
+    kb = load_knowledge_base()
+    
+    # 先查知识库
+    answer = find_in_knowledge_base(question, kb)
+    
+    if answer:
+        print("📚 知识库匹配回答:")
+    else:
+        print("🤖 GPT生成回答:")
+        answer = ask_gpt(question)
+        # 自动更新知识库
+        kb[question] = answer
+        save_knowledge_base(kb)
+    
+    return answer
+
+# =========================
+# 客户反馈收集
+# =========================
+def collect_feedback(question, answer):
+    feedback = input(f"客户对回答满意吗？(y/n): ").strip().lower()
+    if feedback == "n":
+        print("已记录客户不满意，建议人工跟进或优化知识库。")
+        # 可以扩展：触发人工客服提醒或模型微调
+    else:
+        print("感谢反馈，回答已确认有效。")
+
+# =========================
+# 示例运行
+# =========================
+if __name__ == "__main__":
+    print("=== AI 客服系统 ===")
+    while True:
+        question = input("\n客户问题（输入 'exit' 退出）: ").strip()
+        if question.lower() == "exit":
+            break
+        answer = handle_customer_question(question)
+        print(f"\n回答: {answer}")
+        collect_feedback(question, answer)
